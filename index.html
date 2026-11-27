@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DDES Plateau — Mission d'Évaluation de Terrain</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- SheetJS pour l'export Excel (.xlsx) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        benin: {
+                            green: '#008751',
+                            yellow: '#FCD116',
+                            red: '#E8112D',
+                        },
+                        admin: {
+                            50: '#f0f4f8',
+                            100: '#d9e2ec',
+                            600: '#2b6cb0',
+                            700: '#1e4e8c',
+                            800: '#153e75',
+                            900: '#0f294a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Styles personnalisés pour la fluidité mobile et l'impression A4 */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f6f9;
+            color: #1e293b;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Barre tricolore Bénin discrète */
+        .benin-bar {
+            height: 5px;
+            background: linear-gradient(90deg, #008751 33.33%, #FCD116 33.33%, #FCD116 66.66%, #E8112D 66.66%);
+        }
+
+        /* Canvas de signature */
+        #signature-pad {
+            touch-action: none;
+            cursor: crosshair;
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+
+        /* Animation douce pour les transitions d'onglets */
+        .tab-content {
+            animation: fadeIn 0.25s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Règles spécifiques pour l'impression officielle PDF / A4 */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+                font-size: 11pt;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .page-break {
+                page-break-before: always;
+            }
+            .shadow-sm, .shadow-md, .shadow-lg {
+                box-shadow: none !important;
+            }
+            .border {
+                border-color: #94a3b8 !important;
+            }
+        }
+        .print-only {
+            display: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between pb-14">
+
+    <!-- EN-TÊTE INSTITUTIONNEL -->
+    <header class="bg-white shadow-sm sticky top-0 z-40 no-print">
+        <div class="benin-bar w-full"></div>
+        <div class="max-w-6xl mx-auto px-4 py-3">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <!-- Identité Ministère & DDES -->
+                <div class="flex items-start sm:items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-admin-900 text-white flex items-center justify-center shrink-0 shadow-sm font-bold text-sm tracking-wider border-b-4 border-benin-green">
+                        DDES
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-benin-green">
+                            République du Bénin • MESTFP / DDES-PLATEAU
+                        </p>
+                        <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">
+                            Mission d'Évaluation — Chefs d'Établissement en Fin de Mandat
+                        </h1>
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5 text-xs text-slate-600">
+                            <span class="inline-flex items-center gap-1 font-medium text-admin-800 bg-admin-50 px-2 py-0.5 rounded-md border border-admin-100">
+                                <i data-lucide="shield-check" class="w-3.5 h-3.5 text-benin-green"></i>
+                                Représentant DD / Supervision : <strong>BRUN Sonia</strong>
+                            </span>
+                            <span id="save-status" class="inline-flex items-center gap-1 text-emerald-600 font-medium">
+                                <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Sauvegardé
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Identification de l'Agent Collecteur & Groupe -->
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
+                    <div class="w-full sm:w-auto">
+                        <label for="agent-group" class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Équipe Mission</label>
+                        <select id="agent-group" onchange="updateAgentMeta()" class="w-full sm:w-32 text-xs font-bold text-admin-900 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            <option value="Groupe 1">Groupe 1</option>
+                            <option value="Groupe 2">Groupe 2</option>
+                        </select>
+                    </div>
+                    <div class="w-full sm:w-56">
+                        <label for="agent-name" class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Agent Collecteur (Cadre / CP)</label>
+                        <input type="text" id="agent-name" oninput="updateAgentMeta()" placeholder="Nom & Prénoms de l'agent..." class="w-full text-xs text-slate-800 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-admin-600">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BARRE DE SÉLECTION COMMUNE & ÉTABLISSEMENT -->
+        <div class="bg-admin-900 text-white py-3 px-4 border-t border-admin-800">
+            <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-grow">
+                    <!-- Sélecteur Commune -->
+                    <div>
+                        <label for="select-commune" class="block text-[10px] uppercase tracking-wider text-admin-100 font-semibold mb-1">
+                            1. Commune ciblée
+                        </label>
+                        <select id="select-commune" onchange="onCommuneChange()" class="w-full bg-admin-800 text-white border border-admin-600 rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-benin-yellow">
+                            <!-- Rempli dynamiquement -->
+                        </select>
+                    </div>
+                    <!-- Sélecteur Établissement -->
+                    <div>
+                        <label for="select-etablissement" class="block text-[10px] uppercase tracking-wider text-admin-100 font-semibold mb-1">
+                            2. Établissement (CEG)
+                        </label>
+                        <select id="select-etablissement" onchange="onEtablissementChange()" class="w-full bg-admin-800 text-white border border-admin-600 rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-benin-yellow">
+                            <!-- Rempli dynamiquement -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Badge Statut & Progression de l'établissement actif -->
+                <div class="flex items-center justify-between md:justify-end gap-3 bg-admin-800/80 px-3.5 py-2 rounded-xl border border-admin-700">
+                    <div>
+                        <span class="block text-[10px] uppercase text-admin-100">Statut Fiche</span>
+                        <span id="current-status-badge" class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-600 text-white mt-0.5">
+                            Non évalué
+                        </span>
+                    </div>
+                    <div class="text-right">
+                        <span class="block text-[10px] uppercase text-admin-100">Critères remplis</span>
+                        <span id="current-progress-text" class="text-sm font-extrabold text-benin-yellow">0 / 27</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- NAVIGATION PAR ONGLETS -->
+        <nav class="bg-white border-b border-slate-200">
+            <div class="max-w-6xl mx-auto px-4 flex overflow-x-auto no-scrollbar">
+                <button onclick="switchTab('tab-responsable')" id="btn-tab-responsable" class="tab-btn flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold border-b-2 border-admin-700 text-admin-800 whitespace-nowrap transition-colors">
+                    <i data-lucide="user-check" class="w-4 h-4"></i>
+                    <span>1. Responsable & Visa</span>
+                </button>
+                <button onclick="switchTab('tab-evaluation')" id="btn-tab-evaluation" class="tab-btn flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition-colors">
+                    <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+                    <span>2. Éléments d'Évaluation (27)</span>
+                </button>
+                <button onclick="switchTab('tab-dashboard')" id="btn-tab-dashboard" class="tab-btn flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition-colors">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                    <span>3. Synthèse & Exports</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- CONTENU PRINCIPAL -->
+    <main class="max-w-6xl w-full mx-auto px-4 py-6 flex-grow no-print">
+
+        <!-- ===================================================================== -->
+        <!-- ONGLET 1 : PRÉSENTATION DU RESPONSABLE DE POSTE                       -->
+        <!-- ===================================================================== -->
+        <section id="tab-responsable" class="tab-content space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-slate-50 px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-admin-100 text-admin-800 flex items-center justify-center text-xs font-bold">I</span>
+                            Présentation du Responsable de Poste
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Établissement : <strong class="active-etab-label text-admin-800"></strong> (<span class="active-commune-label"></span>)</p>
+                    </div>
+                    <button type="button" onclick="validateResponsableForm()" class="inline-flex items-center gap-1.5 bg-admin-700 hover:bg-admin-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl shadow-sm transition">
+                        <i data-lucide="check" class="w-4 h-4"></i> Vérifier les champs
+                    </button>
+                </div>
+
+                <form id="form-responsable" class="p-5 space-y-6" onsubmit="return false;">
+                    <!-- Bloc Identité -->
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-admin-700 mb-3 border-b border-slate-100 pb-1">Identité & Contact</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Nom <span class="text-red-500">*</span></label>
+                                <input type="text" data-field="nom" oninput="saveResponsableField(this)" placeholder="Ex: DOSSOU" class="resp-input w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm uppercase font-medium focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Prénoms <span class="text-red-500">*</span></label>
+                                <input type="text" data-field="prenoms" oninput="saveResponsableField(this)" placeholder="Ex: Jean-Baptiste" class="resp-input w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Fonction <span class="text-red-500">*</span></label>
+                                <input type="text" data-field="fonction" oninput="saveResponsableField(this)" placeholder="Ex: Directeur / Censeur" class="resp-input w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Téléphone <span class="text-red-500">*</span></label>
+                                <input type="tel" data-field="telephone" oninput="saveResponsableField(this)" placeholder="Ex: 01 97 00 00 00" class="resp-input w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bloc Carrière & Statut -->
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-admin-700 mb-3 border-b border-slate-100 pb-1">Situation Administrative & Carrière</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Matricule <span class="text-red-500">*</span></label>
+                                <input type="text" data-field="matricule" oninput="saveResponsableField(this)" placeholder="Ex: 123456-A" class="resp-input w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm uppercase font-medium focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Date et lieu de naissance</label>
+                                <input type="text" data-field="naissance" oninput="saveResponsableField(this)" placeholder="Ex: 14/05/1972 à Pobè" class="resp-input w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Corps et Grade</label>
+                                <input type="text" data-field="corpsGrade" oninput="saveResponsableField(this)" placeholder="Ex: Professeur Certifié / A1-8" class="resp-input w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Statut</label>
+                                <select data-field="statut" onchange="saveResponsableField(this)" class="resp-input w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-admin-600">
+                                    <option value="">-- Sélectionner --</option>
+                                    <option value="FE (Fonctionnaire d'État)">FE (Fonctionnaire d'État)</option>
+                                    <option value="ACDPE">ACDPE</option>
+                                    <option value="ACE">ACE</option>
+                                    <option value="Autre">Autre</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Discipline</label>
+                                <input type="text" data-field="discipline" oninput="saveResponsableField(this)" placeholder="Ex: Mathématiques / SVT / Français" class="resp-input w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">1ère prise de service (Fonc. Pub.)</label>
+                                <input type="date" data-field="datePremiereService" onchange="saveResponsableField(this, true)" class="resp-input w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Date de prise de service au poste</label>
+                                <input type="date" data-field="datePrisePoste" onchange="saveResponsableField(this, true)" class="resp-input w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Date probable départ retraite</label>
+                                <input type="date" data-field="dateRetraite" onchange="saveResponsableField(this)" class="resp-input w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bloc Anciennetés (Calcul automatique + Édition libre) -->
+                    <div class="bg-admin-50/70 p-4 rounded-xl border border-admin-100">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-admin-800 flex items-center gap-1.5">
+                                <i data-lucide="calculator" class="w-4 h-4 text-admin-600"></i>
+                                Calcul des Anciennetés (Réf. Novembre 2026 — Modifiable)
+                            </h3>
+                            <button type="button" onclick="recalculateSeniority()" class="text-xs text-admin-700 hover:underline font-semibold">
+                                Recalculer auto
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Ancienneté dans la fonction publique</label>
+                                <input type="text" data-field="ancienneteFP" oninput="saveResponsableField(this)" placeholder="Ex: 18 ans 2 mois" class="resp-input w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-admin-900 focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Ancienneté dans la fonction</label>
+                                <input type="text" data-field="ancienneteFonction" oninput="saveResponsableField(this)" placeholder="Ex: 6 ans 0 mois" class="resp-input w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-admin-900 focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Ancienneté au poste actuel</label>
+                                <input type="text" data-field="anciennetePoste" oninput="saveResponsableField(this)" placeholder="Ex: 4 ans 2 mois" class="resp-input w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-admin-900 focus:outline-none focus:ring-2 focus:ring-admin-600">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bloc Visa / Signature Numérique -->
+                    <div class="border-t border-slate-200 pt-5">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                                    <i data-lucide="pen-tool" class="w-4 h-4 text-benin-green"></i>
+                                    Visa du Responsable Ciblé (Signature numérique)
+                                </h3>
+                                <p class="text-xs text-slate-500">Signez directement avec le doigt (tablette/smartphone) ou la souris dans le cadre ci-dessous.</p>
+                            </div>
+                            <button type="button" onclick="clearSignature()" class="self-start sm:self-auto inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 px-3 py-1.5 rounded-lg transition">
+                                <i data-lucide="eraser" class="w-3.5 h-3.5"></i> Effacer la signature
+                            </button>
+                        </div>
+                        <div class="w-full max-w-lg bg-white border-2 border-dashed border-slate-300 rounded-xl overflow-hidden relative">
+                            <canvas id="signature-pad" class="w-full h-40 block"></canvas>
+                            <span class="absolute bottom-2 right-3 text-[10px] text-slate-400 pointer-events-none select-none">Cadre de signature officielle</span>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="bg-slate-50 px-5 py-3.5 border-t border-slate-200 flex justify-end">
+                    <button type="button" onclick="switchTab('tab-evaluation')" class="inline-flex items-center gap-2 bg-benin-green hover:bg-emerald-700 text-white text-sm font-bold px-5 py-2.5 rounded-xl shadow-sm transition">
+                        <span>Passer aux Éléments d'Évaluation</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- ONGLET 2 : LES ÉLÉMENTS D'ÉVALUATION (I-1 et I-2)                     -->
+        <!-- ===================================================================== -->
+        <section id="tab-evaluation" class="tab-content hidden space-y-6">
+            
+            <!-- Bandeau consigne + actions rapides -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-800">I — GESTION ADMINISTRATIVE</h2>
+                    <p class="text-xs text-slate-600 mt-0.5">
+                        Répondre par <span class="font-bold text-emerald-700">OUI</span> ou <span class="font-bold text-red-600">NON</span> pour chaque élément et consigner les observations / suggestions.
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span id="eval-live-score" class="text-xs font-bold bg-admin-50 text-admin-900 border border-admin-200 px-3 py-1.5 rounded-xl">
+                        Score : 0 OUI / 0 NON
+                    </span>
+                </div>
+            </div>
+
+            <!-- SECTION I-1 : AU NIVEAU DU CHEF D'ÉTABLISSEMENT -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-admin-900 text-white px-5 py-3.5 flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold">I-1 — Au niveau du Chef d’Établissement</h3>
+                        <p class="text-[11px] text-admin-100">13 éléments de contrôle administratif et pédagogique</p>
+                    </div>
+                    <span id="score-i1-badge" class="text-xs font-extrabold bg-white/15 px-3 py-1 rounded-full">0 / 13</span>
+                </div>
+                <div id="list-i1" class="divide-y divide-slate-200">
+                    <!-- Généré dynamiquement par JS -->
+                </div>
+            </div>
+
+            <!-- SECTION I-2 : AU NIVEAU DU GESTIONNAIRE COMPTABLE -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-admin-800 text-white px-5 py-3.5 flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold">I-2 — Au niveau du Gestionnaire Comptable</h3>
+                        <p class="text-[11px] text-admin-100">14 éléments de contrôle financier, comptable et matériel</p>
+                    </div>
+                    <span id="score-i2-badge" class="text-xs font-extrabold bg-white/15 px-3 py-1 rounded-full">0 / 14</span>
+                </div>
+                <div id="list-i2" class="divide-y divide-slate-200">
+                    <!-- Généré dynamiquement par JS -->
+                </div>
+            </div>
+
+            <!-- SYNTHÈSE GLOBALE DES OBSERVATIONS & SUGGESTIONS DE LA MISSION -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+                <label for="global-observations" class="block text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                    <i data-lucide="message-square-plus" class="w-4 h-4 text-admin-700"></i>
+                    Observations Générales & Recommandations de l'Équipe de Mission
+                </label>
+                <p class="text-xs text-slate-500">Appréciation globale sur la tenue de l'établissement, points forts relevés et recommandations prioritaires avant passation de service.</p>
+                <textarea id="global-observations" rows="4" oninput="saveGlobalObs(this.value)" placeholder="Saisir ici la synthèse générale des observations et suggestions pour cet établissement..." class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-admin-600"></textarea>
+                
+                <div class="pt-2 flex flex-wrap items-center justify-between gap-3">
+                    <button type="button" onclick="markEtablissementValidated()" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm transition">
+                        <i data-lucide="check-circle" class="w-4 h-4"></i> Marquer cet établissement comme VALIDÉ
+                    </button>
+                    <button type="button" onclick="switchTab('tab-dashboard')" class="inline-flex items-center gap-2 bg-admin-700 hover:bg-admin-800 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm transition">
+                        <span>Voir la Synthèse & Exporter</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- ONGLET 3 : TABLEAU DE BORD, SYNTHÈSE & EXPORTATIONS                   -->
+        <!-- ===================================================================== -->
+        <section id="tab-dashboard" class="tab-content hidden space-y-6">
+            
+            <!-- Cartes KPI Globales -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <span class="text-xs font-bold uppercase text-slate-400">Progression Mission</span>
+                    <div class="mt-1 flex items-baseline justify-between">
+                        <span id="kpi-etabs-count" class="text-2xl font-extrabold text-admin-900">0 / 10</span>
+                        <span class="text-xs font-semibold text-admin-700 bg-admin-50 px-2 py-0.5 rounded-md">Établissements</span>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
+                        <div id="kpi-etabs-bar" class="bg-admin-700 h-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <span class="text-xs font-bold uppercase text-slate-400">Conformité Globale (OUI)</span>
+                    <div class="mt-1 flex items-baseline justify-between">
+                        <span id="kpi-global-rate" class="text-2xl font-extrabold text-benin-green">0%</span>
+                        <span id="kpi-global-ratio" class="text-xs font-semibold text-slate-500">0 / 0 réponses</span>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
+                        <div id="kpi-global-bar" class="bg-benin-green h-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <span class="text-xs font-bold uppercase text-slate-400">I-1 Chef d'Établissement</span>
+                    <div class="mt-1 flex items-baseline justify-between">
+                        <span id="kpi-i1-rate" class="text-2xl font-extrabold text-slate-800">0%</span>
+                        <span class="text-xs font-semibold text-slate-500">13 critères/CEG</span>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
+                        <div id="kpi-i1-bar" class="bg-blue-600 h-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <span class="text-xs font-bold uppercase text-slate-400">I-2 Gestionnaire Comptable</span>
+                    <div class="mt-1 flex items-baseline justify-between">
+                        <span id="kpi-i2-rate" class="text-2xl font-extrabold text-slate-800">0%</span>
+                        <span class="text-xs font-semibold text-slate-500">14 critères/CEG</span>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
+                        <div id="kpi-i2-bar" class="bg-amber-500 h-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panneau d'Exportation & Consolidation Terrain -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-800">Exportation Officielle & Consolidation (Groupe 1 / Groupe 2)</h3>
+                        <p class="text-xs text-slate-500">Générez les rapports Excel multi-onglets, imprimez la fiche officielle A4 ou fusionnez les données des deux groupes.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <!-- Export Excel -->
+                    <button type="button" onclick="exportToExcel()" class="flex items-center justify-center gap-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl shadow-sm transition">
+                        <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                        <span>Exporter Excel (.xlsx)</span>
+                    </button>
+
+                    <!-- Impression / PDF Fiche Active -->
+                    <button type="button" onclick="printCurrentFiche()" class="flex items-center justify-center gap-2.5 bg-admin-800 hover:bg-admin-900 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl shadow-sm transition">
+                        <i data-lucide="printer" class="w-5 h-5"></i>
+                        <span>Imprimer Fiche A4 / PDF</span>
+                    </button>
+
+                    <!-- Export JSON (Sauvegarde / Envoi Supervision) -->
+                    <button type="button" onclick="exportJSON()" class="flex items-center justify-center gap-2.5 bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl shadow-sm transition">
+                        <i data-lucide="download" class="w-5 h-5"></i>
+                        <span>Sauvegarde JSON (Terrain)</span>
+                    </button>
+
+                    <!-- Import / Fusion JSON -->
+                    <label class="flex items-center justify-center gap-2.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs sm:text-sm px-4 py-3 rounded-xl cursor-pointer transition">
+                        <i data-lucide="upload" class="w-5 h-5 text-amber-700"></i>
+                        <span>Fusionner JSON (G1/G2)</span>
+                        <input type="file" id="import-json-input" accept=".json" onchange="importAndMergeJSON(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Tableau Récapitulatif des 10 Établissements de la DDES Plateau -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-800">État d'avancement des 10 Établissements — DDES Plateau</h3>
+                        <p class="text-xs text-slate-500">Cliquez sur un établissement pour ouvrir et compléter sa fiche d'évaluation.</p>
+                    </div>
+                    <button type="button" onclick="confirmResetAll()" class="text-xs text-red-600 hover:text-red-800 font-semibold underline">
+                        Réinitialiser toutes les données
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-[11px] font-bold uppercase text-slate-500 border-b border-slate-200">
+                                <th class="py-3 px-4">Commune</th>
+                                <th class="py-3 px-4">Établissement</th>
+                                <th class="py-3 px-4">Responsable (Chef d'Étab.)</th>
+                                <th class="py-3 px-4">Groupe / Agent</th>
+                                <th class="py-3 px-4 text-center">Score I-1</th>
+                                <th class="py-3 px-4 text-center">Score I-2</th>
+                                <th class="py-3 px-4 text-center">Conformité</th>
+                                <th class="py-3 px-4 text-center">Statut</th>
+                                <th class="py-3 px-4 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summary-table-body" class="divide-y divide-slate-200 text-xs sm:text-sm">
+                            <!-- Rempli dynamiquement -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- ZONE D'IMPRESSION OFFICIELLE A4 (VISIBLE UNIQUEMENT À L'IMPRESSION)   -->
+    <!-- ===================================================================== -->
+    <div id="print-area" class="print-only max-w-4xl mx-auto p-6 bg-white text-black">
+        <!-- Généré dynamiquement avant window.print() -->
+    </div>
+
+    <!-- BOÎTE DE NOTIFICATION (TOAST) -->
+    <div id="toast-box" class="fixed bottom-16 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none no-print">
+        <div id="toast-content" class="bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 border border-slate-700">
+            <i data-lucide="info" class="w-4 h-4 text-benin-yellow"></i>
+            <span id="toast-message">Notification</span>
+        </div>
+    </div>
+
+    <!-- MODALE DE CONFIRMATION PERSONNALISÉE (REMPLACE confirm()) -->
+    <div id="custom-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <h3 id="modal-title" class="text-base font-extrabold text-slate-900">Confirmation</h3>
+            <p id="modal-desc" class="text-xs sm:text-sm text-slate-600 leading-relaxed"></p>
+            <div class="flex justify-end gap-2.5 pt-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200">
+                    Annuler
+                </button>
+                <button type="button" id="modal-confirm-btn" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-red-600 hover:bg-red-700">
+                    Confirmer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PIED DE PAGE INSTITUTIONNEL & SIGNATURE CONCEPTEUR -->
+    <footer class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 py-2.5 px-4 z-30 shadow-xs no-print">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-1 text-[11px] sm:text-xs text-slate-600">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-benin-green"></span>
+                <span>DDES Plateau • Supervision : <strong>BRUN Sonia</strong></span>
+            </div>
+            <div class="font-bold text-admin-900 tracking-tight">
+                Conçu par Parfait AKANRO - 0196322089
+            </div>
+        </div>
+    </footer>
+
+    <!-- LOGIQUE APPLICATIVE JAVASCRIPT -->
+    <script>
+        // =========================================================================
+        // 1. DONNÉES DE RÉFÉRENCE DE LA MISSION DDES PLATEAU
+        // =========================================================================
+        const MISSION_STRUCTURE = [
+            { commune: "Kétou", etablissements: ["CEG1 KETOU", "CEG ILLIKIMOU"] },
+            { commune: "Adja-Ouèrè", etablissements: ["CEG ABADAGO", "CEG ADJA-OUERE"] },
+            { commune: "Ifangni", etablissements: ["CEG IFANGNI", "CEG KITIGBO"] },
+            { commune: "Pobè", etablissements: ["CEG1 POBE", "CEG IGBO-OCHO"] },
+            { commune: "Sakété", etablissements: ["CEG ASSA IDIOCHE", "CEG DJOHOUN KOLE"] }
+        ];
+
+        const CRITERE_I1 = [
+            "1 – Arrêté de création",
+            "2 – Document du domaine de l’établissement (arrêté de donation, levée topographique….)",
+            "3 – Arrêté de nomination",
+            "4 – Guide pratique de gestion administrative, pédagogique et financière",
+            "5 – L’arrêté 402, 034",
+            "6 – L’arrêté année 2024 n° 029 portant règlement pédagogique des établissements ESG",
+            "7 – Le règlement intérieur",
+            "8 – Autres arrêtés de gestion (portant charge horaire, harcèlement, heures supplémentaires, APE, …)",
+            "9 – Les notes de service prises en 2022, 2023, 2024, 2025 et 2026",
+            "10 – Les rapports de fin d’année en 2022, 2023, 2024, 2025 et 2026",
+            "11 – Les résultats obtenus au BEPC et/ou au BAC en 2022, 2023, 2024 et 2025",
+            "12 – Les documents des CA en 2022, 2023, 2024, 2025 et 2026",
+            "13 – Les réalisations en 2022, 2023, 2024, 2025 et 2026"
+        ];
+
+        const CRITERE_I2 = [
+            "1 – Tenue des livres comptables",
+            "2 – Justification des dépenses",
+            "3 – Rapport financier",
+            "4 – Inventaire des matériels, équipements et mobiliers",
+            "5 – Notes de service",
+            "6 – État de droit constaté",
+            "7 – Quittancier",
+            "8 – Pièces comptables",
+            "9 – Livres de trésorerie",
+            "10 – Livre Banque",
+            "11 – Livres journal de matière",
+            "12 – Fiche de suivi (Dépenses et Recettes)",
+            "13 – Relevé d’inventaire",
+            "14 – Point de caisse"
+        ];
+
+        const STORAGE_KEY = "ddes_plateau_mission_2026_v1";
+
+        // État global de l'application
+        let appState = {
+            agentGroup: "Groupe 1",
+            agentName: "",
+            activeCommune: "Kétou",
+            activeEtab: "CEG1 KETOU",
+            records: {}
+        };
+
+        // Variables du canvas de signature
+        let canvas, ctx, isDrawing = false;
+
+        // =========================================================================
+        // 2. INITIALISATION & GESTION DU STOCKAGE LOCAL
+        // =========================================================================
+        function createEmptyRecord(commune, etab) {
+            return {
+                commune: commune,
+                etablissement: etab,
+                validated: false,
+                updatedAt: null,
+                collectedByGroup: appState.agentGroup || "Groupe 1",
+                collectedByAgent: appState.agentName || "",
+                responsable: {
+                    nom: "",
+                    prenoms: "",
+                    fonction: "",
+                    telephone: "",
+                    matricule: "",
+                    naissance: "",
+                    corpsGrade: "",
+                    statut: "",
+                    discipline: "",
+                    datePremiereService: "",
+                    datePrisePoste: "",
+                    dateRetraite: "",
+                    ancienneteFP: "",
+                    ancienneteFonction: "",
+                    anciennetePoste: "",
+                    signatureDataUrl: ""
+                },
+                evalI1: Array(CRITERE_I1.length).fill(null).map(() => ({ reponse: "", obs: "" })),
+                evalI2: Array(CRITERE_I2.length).fill(null).map(() => ({ reponse: "", obs: "" })),
+                globalObservations: ""
+            };
+        }
+
+        function initApp() {
+            // Charger depuis localStorage
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    appState = { ...appState, ...parsed };
+
+                    // Migration transparente : CEG3 KETOU -> CEG1 KETOU
+                    if (appState.records && appState.records["CEG3 KETOU"]) {
+                        if (!appState.records["CEG1 KETOU"]) {
+                            appState.records["CEG1 KETOU"] = {
+                                ...appState.records["CEG3 KETOU"],
+                                etablissement: "CEG1 KETOU"
+                            };
+                        }
+                        delete appState.records["CEG3 KETOU"];
+                    }
+                    if (appState.activeEtab === "CEG3 KETOU") {
+                        appState.activeEtab = "CEG1 KETOU";
+                    }
+                } catch (e) {
+                    console.error("Erreur lecture LocalStorage:", e);
+                }
+            }
+
+            // S'assurer que les 10 établissements existent dans appState.records
+            MISSION_STRUCTURE.forEach(group => {
+                group.etablissements.forEach(etab => {
+                    if (!appState.records[etab]) {
+                        appState.records[etab] = createEmptyRecord(group.commune, etab);
+                    }
+                });
+            });
+
+            // Initialiser les sélecteurs
+            document.getElementById("agent-group").value = appState.agentGroup || "Groupe 1";
+            document.getElementById("agent-name").value = appState.agentName || "";
+
+            populateCommuneSelect();
+            initSignatureCanvas();
+            renderEvaluationLists();
+            loadActiveRecordIntoUI();
+            updateDashboard();
+
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+        }
+
+        function saveToLocalStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                const statusEl = document.getElementById("save-status");
+                statusEl.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Sauvegardé (${new Date().toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'})})`;
+                if (window.lucide) lucide.createIcons();
+            } catch (e) {
+                showToast("Attention : espace de stockage local saturé.", true);
+            }
+        }
+
+        function getActiveRecord() {
+            return appState.records[appState.activeEtab];
+        }
+
+        // =========================================================================
+        // 3. NAVIGATION COMMUNE / ÉTABLISSEMENT & ONGLETS
+        // =========================================================================
+        function populateCommuneSelect() {
+            const communeSelect = document.getElementById("select-commune");
+            communeSelect.innerHTML = MISSION_STRUCTURE.map(item => 
+                `<option value="${item.commune}" ${item.commune === appState.activeCommune ? 'selected' : ''}>${item.commune}</option>`
+            ).join("");
+            populateEtablissementSelect();
+        }
+
+        function populateEtablissementSelect() {
+            const etabSelect = document.getElementById("select-etablissement");
+            const group = MISSION_STRUCTURE.find(g => g.commune === appState.activeCommune) || MISSION_STRUCTURE[0];
+            
+            if (!group.etablissements.includes(appState.activeEtab)) {
+                appState.activeEtab = group.etablissements[0];
+            }
+
+            etabSelect.innerHTML = group.etablissements.map(etab => {
+                const rec = appState.records[etab];
+                const statusIcon = getRecordStatus(rec).icon;
+                return `<option value="${etab}" ${etab === appState.activeEtab ? 'selected' : ''}>${statusIcon} ${etab}</option>`;
+            }).join("");
+        }
+
+        function onCommuneChange() {
+            appState.activeCommune = document.getElementById("select-commune").value;
+            populateEtablissementSelect();
+            loadActiveRecordIntoUI();
+            saveToLocalStorage();
+        }
+
+        function onEtablissementChange() {
+            appState.activeEtab = document.getElementById("select-etablissement").value;
+            loadActiveRecordIntoUI();
+            saveToLocalStorage();
+        }
+
+        function selectEtablissementFromTable(commune, etab) {
+            appState.activeCommune = commune;
+            appState.activeEtab = etab;
+            populateCommuneSelect();
+            loadActiveRecordIntoUI();
+            switchTab('tab-responsable');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll(".tab-content").forEach(el => el.classList.add("hidden"));
+            document.getElementById(tabId).classList.remove("hidden");
+
+            document.querySelectorAll(".tab-btn").forEach(btn => {
+                btn.classList.remove("border-admin-700", "text-admin-800", "font-bold");
+                btn.classList.add("border-transparent", "text-slate-500", "font-semibold");
+            });
+
+            const activeBtn = document.getElementById("btn-" + tabId);
+            activeBtn.classList.remove("border-transparent", "text-slate-500", "font-semibold");
+            activeBtn.classList.add("border-admin-700", "text-admin-800", "font-bold");
+
+            if (tabId === 'tab-responsable') {
+                resizeSignatureCanvas();
+            } else if (tabId === 'tab-dashboard') {
+                updateDashboard();
+            }
+        }
+
+        function updateAgentMeta() {
+            appState.agentGroup = document.getElementById("agent-group").value;
+            appState.agentName = document.getElementById("agent-name").value;
+            const rec = getActiveRecord();
+            rec.collectedByGroup = appState.agentGroup;
+            rec.collectedByAgent = appState.agentName;
+            saveToLocalStorage();
+        }
+
+        // =========================================================================
+        // 4. CHARGEMENT ET SAUVEGARDE DU FORMULAIRE RESPONSABLE + ANCIENNETÉS
+        // =========================================================================
+        function loadActiveRecordIntoUI() {
+            const rec = getActiveRecord();
+
+            // Labels contextuels
+            document.querySelectorAll(".active-etab-label").forEach(el => el.textContent = rec.etablissement);
+            document.querySelectorAll(".active-commune-label").forEach(el => el.textContent = rec.commune);
+
+            // Remplir les champs du responsable
+            document.querySelectorAll(".resp-input").forEach(input => {
+                const field = input.getAttribute("data-field");
+                input.value = rec.responsable[field] || "";
+            });
+
+            // Charger la signature sur le canvas
+            loadSignatureFromDataUrl(rec.responsable.signatureDataUrl);
+
+            // Charger les évaluations I-1 et I-2
+            rec.evalI1.forEach((item, idx) => {
+                updateEvalItemUI('i1', idx, item.reponse, item.obs);
+            });
+            rec.evalI2.forEach((item, idx) => {
+                updateEvalItemUI('i2', idx, item.reponse, item.obs);
+            });
+
+            // Observations globales
+            document.getElementById("global-observations").value = rec.globalObservations || "";
+
+            updateHeaderProgressAndStatus();
+        }
+
+        function saveResponsableField(inputEl, triggerSeniorityCalc = false) {
+            const rec = getActiveRecord();
+            const field = inputEl.getAttribute("data-field");
+            rec.responsable[field] = inputEl.value;
+            rec.updatedAt = new Date().toISOString();
+            rec.collectedByGroup = appState.agentGroup;
+            rec.collectedByAgent = appState.agentName;
+
+            if (triggerSeniorityCalc) {
+                recalculateSeniority();
+            }
+
+            updateHeaderProgressAndStatus();
+            saveToLocalStorage();
+        }
+
+        function computeDurationText(startDateStr) {
+            if (!startDateStr) return "";
+            const start = new Date(startDateStr);
+            // Date de référence de la mission : Novembre 2026
+            const refDate = new Date(2026, 10, 27);
+            if (isNaN(start.getTime()) || start > refDate) return "";
+
+            let years = refDate.getFullYear() - start.getFullYear();
+            let months = refDate.getMonth() - start.getMonth();
+            if (refDate.getDate() < start.getDate()) {
+                months--;
+            }
+            if (months < 0) {
+                years--;
+                months += 12;
+            }
+            return `${years} an${years > 1 ? 's' : ''} ${months} mois`;
+        }
+
+        function recalculateSeniority() {
+            const rec = getActiveRecord();
+            const ancFP = computeDurationText(rec.responsable.datePremiereService);
+            const ancPoste = computeDurationText(rec.responsable.datePrisePoste);
+
+            if (ancFP) {
+                rec.responsable.ancienneteFP = ancFP;
+                document.querySelector('[data-field="ancienneteFP"]').value = ancFP;
+            }
+            if (ancPoste) {
+                rec.responsable.anciennetePoste = ancPoste;
+                document.querySelector('[data-field="anciennetePoste"]').value = ancPoste;
+                if (!rec.responsable.ancienneteFonction) {
+                    rec.responsable.ancienneteFonction = ancPoste;
+                    document.querySelector('[data-field="ancienneteFonction"]').value = ancPoste;
+                }
+            }
+            saveToLocalStorage();
+            showToast("Anciennetés calculées automatiquement.");
+        }
+
+        function validateResponsableForm() {
+            const rec = getActiveRecord().responsable;
+            const missing = [];
+            if (!rec.nom.trim()) missing.push("Nom");
+            if (!rec.prenoms.trim()) missing.push("Prénoms");
+            if (!rec.fonction.trim()) missing.push("Fonction");
+            if (!rec.telephone.trim()) missing.push("Téléphone");
+            if (!rec.matricule.trim()) missing.push("Matricule");
+
+            if (missing.length > 0) {
+                showToast("Champs obligatoires manquants : " + missing.join(", "), true);
+            } else {
+                showToast("Identité du responsable complète et conforme !");
+            }
+        }
+
+        // =========================================================================
+        // 5. GESTION DU CANVAS DE SIGNATURE NUMÉRIQUE (TACTILE & SOURIS)
+        // =========================================================================
+        function initSignatureCanvas() {
+            canvas = document.getElementById("signature-pad");
+            ctx = canvas.getContext("2d");
+
+            function getPos(e) {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: clientX - rect.left,
+                    y: clientY - rect.top
+                };
+            }
+
+            function startDraw(e) {
+                isDrawing = true;
+                const pos = getPos(e);
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+                ctx.lineWidth = 2.2;
+                ctx.lineCap = "round";
+                ctx.strokeStyle = "#0f294a";
+            }
+
+            function draw(e) {
+                if (!isDrawing) return;
+                if (e.touches) e.preventDefault();
+                const pos = getPos(e);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+            }
+
+            function endDraw() {
+                if (!isDrawing) return;
+                isDrawing = false;
+                const rec = getActiveRecord();
+                rec.responsable.signatureDataUrl = canvas.toDataURL("image/png");
+                saveToLocalStorage();
+            }
+
+            canvas.addEventListener("mousedown", startDraw);
+            canvas.addEventListener("mousemove", draw);
+            window.addEventListener("mouseup", endDraw);
+
+            canvas.addEventListener("touchstart", startDraw, { passive: false });
+            canvas.addEventListener("touchmove", draw, { passive: false });
+            canvas.addEventListener("touchend", endDraw);
+
+            window.addEventListener("resize", resizeSignatureCanvas);
+            resizeSignatureCanvas();
+        }
+
+        function resizeSignatureCanvas() {
+            if (!canvas) return;
+            const ratio = Math.max(window.devicePixelRatio || 1, 1);
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width === 0) return;
+            canvas.width = rect.width * ratio;
+            canvas.height = rect.height * ratio;
+            ctx.scale(ratio, ratio);
+            loadSignatureFromDataUrl(getActiveRecord().responsable.signatureDataUrl);
+        }
+
+        function loadSignatureFromDataUrl(dataUrl) {
+            if (!canvas || !ctx) return;
+            const rect = canvas.getBoundingClientRect();
+            ctx.clearRect(0, 0, rect.width || canvas.width, rect.height || canvas.height);
+            if (dataUrl) {
+                const img = new Image();
+                img.onload = () => {
+                    ctx.drawImage(img, 0, 0, rect.width || canvas.width, rect.height || canvas.height);
+                };
+                img.src = dataUrl;
+            }
+        }
+
+        function clearSignature() {
+            const rect = canvas.getBoundingClientRect();
+            ctx.clearRect(0, 0, rect.width, rect.height);
+            getActiveRecord().responsable.signatureDataUrl = "";
+            saveToLocalStorage();
+            showToast("Signature effacée.");
+        }
+
+        // =========================================================================
+        // 6. RENDU ET INTERACTION DES ÉLÉMENTS D'ÉVALUATION (27 CRITÈRES)
+        // =========================================================================
+        function renderEvaluationLists() {
+            const containerI1 = document.getElementById("list-i1");
+            const containerI2 = document.getElementById("list-i2");
+
+            containerI1.innerHTML = CRITERE_I1.map((label, idx) => buildCriterionHTML('i1', idx, label)).join("");
+            containerI2.innerHTML = CRITERE_I2.map((label, idx) => buildCriterionHTML('i2', idx, label)).join("");
+        }
+
+        function buildCriterionHTML(section, idx, label) {
+            return `
+                <div class="p-4 hover:bg-slate-50/70 transition-colors" id="row-${section}-${idx}">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div class="flex-grow">
+                            <p class="text-xs sm:text-sm font-semibold text-slate-800 leading-snug">${label}</p>
+                        </div>
+                        
+                        <!-- Boutons OUI / NON tactiles -->
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" id="btn-${section}-${idx}-OUI" onclick="setCriterionAnswer('${section}', ${idx}, 'OUI')" 
+                                class="w-20 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-600 hover:border-emerald-500 transition flex items-center justify-center gap-1">
+                                OUI
+                            </button>
+                            <button type="button" id="btn-${section}-${idx}-NON" onclick="setCriterionAnswer('${section}', ${idx}, 'NON')" 
+                                class="w-20 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-600 hover:border-red-500 transition flex items-center justify-center gap-1">
+                                NON
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Champ Observations / Suggestions -->
+                    <div class="mt-2.5">
+                        <input type="text" id="obs-${section}-${idx}" oninput="setCriterionObs('${section}', ${idx}, this.value)" 
+                            placeholder="Observations ou suggestions (facultatif)..." 
+                            class="w-full text-xs bg-slate-50 focus:bg-white border border-slate-200 focus:border-admin-500 rounded-lg px-3 py-1.5 text-slate-700 focus:outline-none transition">
+                    </div>
+                </div>
+            `;
+        }
+
+        function setCriterionAnswer(section, idx, value) {
+            const rec = getActiveRecord();
+            const list = section === 'i1' ? rec.evalI1 : rec.evalI2;
+            // Permettre de décocher si on reclique sur le même bouton
+            list[idx].reponse = (list[idx].reponse === value) ? "" : value;
+            rec.updatedAt = new Date().toISOString();
+            rec.collectedByGroup = appState.agentGroup;
+            rec.collectedByAgent = appState.agentName;
+
+            updateEvalItemUI(section, idx, list[idx].reponse, list[idx].obs);
+            updateHeaderProgressAndStatus();
+            saveToLocalStorage();
+        }
+
+        function setCriterionObs(section, idx, text) {
+            const rec = getActiveRecord();
+            const list = section === 'i1' ? rec.evalI1 : rec.evalI2;
+            list[idx].obs = text;
+            rec.updatedAt = new Date().toISOString();
+            saveToLocalStorage();
+        }
+
+        function updateEvalItemUI(section, idx, reponse, obs) {
+            const btnOui = document.getElementById(`btn-${section}-${idx}-OUI`);
+            const btnNon = document.getElementById(`btn-${section}-${idx}-NON`);
+            const obsInput = document.getElementById(`obs-${section}-${idx}`);
+            const row = document.getElementById(`row-${section}-${idx}`);
+
+            if (!btnOui || !btnNon) return;
+
+            // Reset styles
+            btnOui.className = "w-20 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-600 hover:border-emerald-500 transition flex items-center justify-center gap-1";
+            btnNon.className = "w-20 py-2 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-600 hover:border-red-500 transition flex items-center justify-center gap-1";
+            row.classList.remove("bg-emerald-50/30", "bg-red-50/30");
+
+            if (reponse === "OUI") {
+                btnOui.className = "w-20 py-2 rounded-xl text-xs font-extrabold border-2 border-emerald-600 bg-emerald-600 text-white shadow-xs transition flex items-center justify-center gap-1";
+                row.classList.add("bg-emerald-50/30");
+            } else if (reponse === "NON") {
+                btnNon.className = "w-20 py-2 rounded-xl text-xs font-extrabold border-2 border-red-600 bg-red-600 text-white shadow-xs transition flex items-center justify-center gap-1";
+                row.classList.add("bg-red-50/30");
+            }
+
+            if (obsInput && obsInput.value !== (obs || "")) {
+                obsInput.value = obs || "";
+            }
+        }
+
+        function saveGlobalObs(text) {
+            const rec = getActiveRecord();
+            rec.globalObservations = text;
+            rec.updatedAt = new Date().toISOString();
+            saveToLocalStorage();
+        }
+
+        function markEtablissementValidated() {
+            const rec = getActiveRecord();
+            rec.validated = true;
+            rec.updatedAt = new Date().toISOString();
+            updateHeaderProgressAndStatus();
+            populateEtablissementSelect();
+            saveToLocalStorage();
+            showToast(`Fiche de ${rec.etablissement} marquée comme VALIDÉE !`);
+        }
+
+        // =========================================================================
+        // 7. CALCULS DES SCORES, STATUTS ET TABLEAU DE BORD
+        // =========================================================================
+        function getRecordStats(rec) {
+            const i1Oui = rec.evalI1.filter(x => x.reponse === "OUI").length;
+            const i1Non = rec.evalI1.filter(x => x.reponse === "NON").length;
+            const i1Answered = i1Oui + i1Non;
+
+            const i2Oui = rec.evalI2.filter(x => x.reponse === "OUI").length;
+            const i2Non = rec.evalI2.filter(x => x.reponse === "NON").length;
+            const i2Answered = i2Oui + i2Non;
+
+            const totalOui = i1Oui + i2Oui;
+            const totalNon = i1Non + i2Non;
+            const totalAnswered = totalOui + totalNon;
+            const complianceRate = totalAnswered > 0 ? Math.round((totalOui / totalAnswered) * 100) : 0;
+
+            return { i1Oui, i1Non, i1Answered, i2Oui, i2Non, i2Answered, totalOui, totalNon, totalAnswered, complianceRate };
+        }
+
+        function getRecordStatus(rec) {
+            const stats = getRecordStats(rec);
+            const hasResp = Boolean(rec.responsable.nom || rec.responsable.matricule);
+            if (rec.validated) {
+                return { label: "Validé", badgeClass: "bg-emerald-600 text-white", icon: "✅" };
+            }
+            if (stats.totalAnswered > 0 || hasResp) {
+                return { label: "En cours", badgeClass: "bg-amber-500 text-slate-950", icon: "⏳" };
+            }
+            return { label: "Non évalué", badgeClass: "bg-slate-600 text-white", icon: "⚪" };
+        }
+
+        function updateHeaderProgressAndStatus() {
+            const rec = getActiveRecord();
+            const stats = getRecordStats(rec);
+            const status = getRecordStatus(rec);
+
+            const badge = document.getElementById("current-status-badge");
+            badge.textContent = status.label;
+            badge.className = `inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full mt-0.5 ${status.badgeClass}`;
+
+            document.getElementById("current-progress-text").textContent = `${stats.totalAnswered} / 27`;
+            document.getElementById("eval-live-score").textContent = `Score : ${stats.totalOui} OUI / ${stats.totalNon} NON (${stats.complianceRate}%)`;
+            document.getElementById("score-i1-badge").textContent = `${stats.i1Oui} OUI / ${stats.i1Answered} répondu(s)`;
+            document.getElementById("score-i2-badge").textContent = `${stats.i2Oui} OUI / ${stats.i2Answered} répondu(s)`;
+        }
+
+        function updateDashboard() {
+            let evaluatedEtabs = 0;
+            let sumI1Oui = 0, sumI1Ans = 0;
+            let sumI2Oui = 0, sumI2Ans = 0;
+
+            const tbody = document.getElementById("summary-table-body");
+            let rowsHTML = "";
+
+            MISSION_STRUCTURE.forEach(group => {
+                group.etablissements.forEach(etab => {
+                    const rec = appState.records[etab];
+                    const stats = getRecordStats(rec);
+                    const status = getRecordStatus(rec);
+
+                    if (stats.totalAnswered > 0 || rec.validated || rec.responsable.nom) {
+                        evaluatedEtabs++;
+                    }
+                    sumI1Oui += stats.i1Oui;
+                    sumI1Ans += stats.i1Answered;
+                    sumI2Oui += stats.i2Oui;
+                    sumI2Ans += stats.i2Answered;
+
+                    const respName = (rec.responsable.nom || rec.responsable.prenoms) 
+                        ? `${rec.responsable.nom.toUpperCase()} ${rec.responsable.prenoms}` 
+                        : `<span class="text-slate-400 italic">Non renseigné</span>`;
+
+                    const agentInfo = rec.collectedByAgent 
+                        ? `${rec.collectedByGroup} (${rec.collectedByAgent})` 
+                        : rec.collectedByGroup;
+
+                    rowsHTML += `
+                        <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="py-3 px-4 font-semibold text-slate-700">${group.commune}</td>
+                            <td class="py-3 px-4 font-bold text-admin-900">${etab}</td>
+                            <td class="py-3 px-4 text-slate-700">${respName}</td>
+                            <td class="py-3 px-4 text-xs text-slate-600">${agentInfo}</td>
+                            <td class="py-3 px-4 text-center font-semibold text-slate-700">${stats.i1Oui}/${stats.i1Answered}</td>
+                            <td class="py-3 px-4 text-center font-semibold text-slate-700">${stats.i2Oui}/${stats.i2Answered}</td>
+                            <td class="py-3 px-4 text-center font-extrabold ${stats.complianceRate >= 70 ? 'text-emerald-700' : stats.totalAnswered > 0 ? 'text-amber-600' : 'text-slate-400'}">
+                                ${stats.totalAnswered > 0 ? stats.complianceRate + '%' : '-'}
+                            </td>
+                            <td class="py-3 px-4 text-center">
+                                <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full ${status.badgeClass}">
+                                    ${status.label}
+                                </span>
+                            </td>
+                            <td class="py-3 px-4 text-right">
+                                <button type="button" onclick="selectEtablissementFromTable('${group.commune}', '${etab}')" class="text-xs font-bold text-admin-700 hover:text-admin-900 bg-admin-50 hover:bg-admin-100 px-3 py-1.5 rounded-lg transition">
+                                    Ouvrir
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            });
+
+            tbody.innerHTML = rowsHTML;
+
+            // Mise à jour des cartes KPI
+            const totalOui = sumI1Oui + sumI2Oui;
+            const totalAns = sumI1Ans + sumI2Ans;
+            const globalRate = totalAns > 0 ? Math.round((totalOui / totalAns) * 100) : 0;
+            const i1Rate = sumI1Ans > 0 ? Math.round((sumI1Oui / sumI1Ans) * 100) : 0;
+            const i2Rate = sumI2Ans > 0 ? Math.round((sumI2Oui / sumI2Ans) * 100) : 0;
+
+            document.getElementById("kpi-etabs-count").textContent = `${evaluatedEtabs} / 10`;
+            document.getElementById("kpi-etabs-bar").style.width = `${(evaluatedEtabs / 10) * 100}%`;
+
+            document.getElementById("kpi-global-rate").textContent = `${globalRate}%`;
+            document.getElementById("kpi-global-ratio").textContent = `${totalOui} OUI / ${totalAns} réponses`;
+            document.getElementById("kpi-global-bar").style.width = `${globalRate}%`;
+
+            document.getElementById("kpi-i1-rate").textContent = `${i1Rate}%`;
+            document.getElementById("kpi-i1-bar").style.width = `${i1Rate}%`;
+
+            document.getElementById("kpi-i2-rate").textContent = `${i2Rate}%`;
+            document.getElementById("kpi-i2-bar").style.width = `${i2Rate}%`;
+        }
+
+        // =========================================================================
+        // 8. EXPORT EXCEL (.XLSX), JSON & IMPRESSION OFFICIELLE PDF/A4
+        // =========================================================================
+        function exportToExcel() {
+            if (typeof XLSX === "undefined") {
+                showToast("Bibliothèque Excel en cours de chargement, réessayez.", true);
+                return;
+            }
+
+            const wb = XLSX.utils.book_new();
+
+            // Onglet 1 : Synthèse Générale
+            const syntheseData = [
+                ["MISSION DDES PLATEAU — SYNTHÈSE GÉNÉRALE DES ÉVALUATIONS"],
+                ["Représentant DD / Supervision : BRUN Sonia", "", "Date d'export : " + new Date().toLocaleDateString('fr-FR')],
+                [],
+                ["Commune", "Établissement", "Groupe", "Agent Collecteur", "Responsable (Nom & Prénoms)", "Fonction", "Téléphone", "Matricule", "Score I-1 (OUI)", "Score I-2 (OUI)", "Total OUI", "Total NON", "Taux Conformité (%)", "Statut", "Observations Générales"]
+            ];
+
+            // Onglet 2 : Fiches Détaillées Responsables
+            const respData = [
+                ["Commune", "Établissement", "Nom", "Prénoms", "Fonction", "Téléphone", "Matricule", "Date & Lieu Naissance", "Corps & Grade", "Statut", "Discipline", "1ère Prise Service FP", "Prise Service Poste", "Date Probable Retraite", "Ancienneté FP", "Ancienneté Fonction", "Ancienneté Poste"]
+            ];
+
+            // Onglet 3 : Détail des 27 Critères
+            const detailData = [
+                ["Commune", "Établissement", "Section", "Critère d'évaluation", "Réponse (OUI/NON)", "Observations / Suggestions"]
+            ];
+
+            MISSION_STRUCTURE.forEach(group => {
+                group.etablissements.forEach(etab => {
+                    const rec = appState.records[etab];
+                    const r = rec.responsable;
+                    const stats = getRecordStats(rec);
+                    const status = getRecordStatus(rec).label;
+
+                    syntheseData.push([
+                        group.commune, etab, rec.collectedByGroup, rec.collectedByAgent,
+                        `${r.nom} ${r.prenoms}`.trim(), r.fonction, r.telephone, r.matricule,
+                        stats.i1Oui, stats.i2Oui, stats.totalOui, stats.totalNon,
+                        stats.totalAnswered > 0 ? stats.complianceRate : 0,
+                        status, rec.globalObservations
+                    ]);
+
+                    respData.push([
+                        group.commune, etab, r.nom, r.prenoms, r.fonction, r.telephone, r.matricule,
+                        r.naissance, r.corpsGrade, r.statut, r.discipline,
+                        r.datePremiereService, r.datePrisePoste, r.dateRetraite,
+                        r.ancienneteFP, r.ancienneteFonction, r.anciennetePoste
+                    ]);
+
+                    CRITERE_I1.forEach((crit, i) => {
+                        detailData.push([group.commune, etab, "I-1 Chef d'Établissement", crit, rec.evalI1[i].reponse, rec.evalI1[i].obs]);
+                    });
+                    CRITERE_I2.forEach((crit, i) => {
+                        detailData.push([group.commune, etab, "I-2 Gestionnaire Comptable", crit, rec.evalI2[i].reponse, rec.evalI2[i].obs]);
+                    });
+                });
+            });
+
+            const ws1 = XLSX.utils.aoa_to_sheet(syntheseData);
+            const ws2 = XLSX.utils.aoa_to_sheet(respData);
+            const ws3 = XLSX.utils.aoa_to_sheet(detailData);
+
+            XLSX.utils.book_append_sheet(wb, ws1, "Synthèse Générale");
+            XLSX.utils.book_append_sheet(wb, ws2, "Responsables de Poste");
+            XLSX.utils.book_append_sheet(wb, ws3, "Détail Évaluations (27)");
+
+            const fileName = `DDES_Plateau_Evaluation_Mandat_${new Date().toISOString().slice(0,10)}.xlsx`;
+            XLSX.writeFile(wb, fileName);
+            showToast("Fichier Excel généré avec succès !");
+        }
+
+        function exportJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState, null, 2));
+            const dlAnchor = document.createElement("a");
+            dlAnchor.setAttribute("href", dataStr);
+            const cleanGroup = appState.agentGroup.replace(/\s+/g, "_");
+            dlAnchor.setAttribute("download", `DDES_Plateau_${cleanGroup}_${new Date().toISOString().slice(0,10)}.json`);
+            document.body.appendChild(dlAnchor);
+            dlAnchor.click();
+            dlAnchor.remove();
+            showToast("Sauvegarde JSON téléchargée !");
+        }
+
+        function importAndMergeJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (!imported.records) throw new Error("Format invalide");
+
+                    // Compatibilité à l'importation si un fichier contient encore CEG3 KETOU
+                    if (imported.records["CEG3 KETOU"] && !imported.records["CEG1 KETOU"]) {
+                        imported.records["CEG1 KETOU"] = {
+                            ...imported.records["CEG3 KETOU"],
+                            etablissement: "CEG1 KETOU"
+                        };
+                        delete imported.records["CEG3 KETOU"];
+                    }
+
+                    let mergedCount = 0;
+                    Object.keys(imported.records).forEach(etab => {
+                        const impRec = imported.records[etab];
+                        const localRec = appState.records[etab];
+                        const impStats = getRecordStats(impRec);
+
+                        // Fusionner si le fichier importé contient des données renseignées pour cet établissement
+                        if (impStats.totalAnswered > 0 || impRec.responsable.nom || impRec.validated) {
+                            // Si local vide ou importé plus récent
+                            if (!localRec.updatedAt || (impRec.updatedAt && impRec.updatedAt >= localRec.updatedAt)) {
+                                appState.records[etab] = impRec;
+                                mergedCount++;
+                            }
+                        }
+                    });
+
+                    saveToLocalStorage();
+                    populateEtablissementSelect();
+                    loadActiveRecordIntoUI();
+                    updateDashboard();
+                    showToast(`Fusion réussie : ${mergedCount} fiche(s) mise(s) à jour.`);
+                } catch (err) {
+                    showToast("Erreur : fichier JSON non valide.", true);
+                }
+                event.target.value = "";
+            };
+            reader.readAsText(file);
+        }
+
+        function printCurrentFiche() {
+            const rec = getActiveRecord();
+            const r = rec.responsable;
+            const stats = getRecordStats(rec);
+
+            const sigHTML = r.signatureDataUrl 
+                ? `<img src="${r.signatureDataUrl}" alt="Visa Responsable" style="max-height: 75px; margin: 4px auto;" />`
+                : `<div style="height: 65px;"></div>`;
+
+            const rowsI1 = CRITERE_I1.map((c, i) => `
+                <tr>
+                    <td style="border:1px solid #64748b; padding:5px 8px;">${c}</td>
+                    <td style="border:1px solid #64748b; padding:5px; text-align:center; font-weight:bold;">${rec.evalI1[i].reponse || '-'}</td>
+                    <td style="border:1px solid #64748b; padding:5px 8px;">${rec.evalI1[i].obs || ''}</td>
+                </tr>
+            `).join("");
+
+            const rowsI2 = CRITERE_I2.map((c, i) => `
+                <tr>
+                    <td style="border:1px solid #64748b; padding:5px 8px;">${c}</td>
+                    <td style="border:1px solid #64748b; padding:5px; text-align:center; font-weight:bold;">${rec.evalI2[i].reponse || '-'}</td>
+                    <td style="border:1px solid #64748b; padding:5px 8px;">${rec.evalI2[i].obs || ''}</td>
+                </tr>
+            `).join("");
+
+            document.getElementById("print-area").innerHTML = `
+                <div style="border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 15px; display:flex; justify-content:space-between; align-items:flex-start;">
+                    <div>
+                        <div style="font-weight:bold; font-size:11pt;">RÉPUBLIQUE DU BÉNIN</div>
+                        <div style="font-size:9.5pt;">MINISTÈRE DE L'ENSEIGNEMENT SECONDAIRE, TECHNIQUE ET DE LA FORMATION PROFESSIONNELLE</div>
+                        <div style="font-weight:bold; font-size:10.5pt; margin-top:2px;">DIRECTION DÉPARTEMENTALE DU PLATEAU (DDES-PLATEAU)</div>
+                    </div>
+                    <div style="text-align:right; font-size:9.5pt;">
+                        <div><strong>Équipe :</strong> ${rec.collectedByGroup || appState.agentGroup}</div>
+                        <div><strong>Agent :</strong> ${rec.collectedByAgent || appState.agentName || '........................'}</div>
+                        <div><strong>Date :</strong> ${new Date().toLocaleDateString('fr-FR')}</div>
+                    </div>
+                </div>
+
+                <h1 style="text-align:center; font-size:13pt; font-weight:bold; text-transform:uppercase; margin: 12px 0; background:#f1f5f9; padding:8px; border:1px solid #94a3b8;">
+                    FICHE D'ÉVALUATION DES CHEFS D'ÉTABLISSEMENT EN FIN DE MANDAT
+                </h1>
+
+                <div style="margin-bottom:12px; font-size:10.5pt;">
+                    <strong>Commune :</strong> ${rec.commune} &nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp; 
+                    <strong>Établissement :</strong> ${rec.etablissement} &nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;
+                    <strong>Score Conformité :</strong> ${stats.totalOui} OUI / ${stats.totalAnswered} (${stats.complianceRate}%)
+                </div>
+
+                <h2 style="font-size:11pt; font-weight:bold; margin: 10px 0 6px; text-decoration:underline;">PRÉSENTATION DU RESPONSABLE DE POSTE</h2>
+                <table style="width:100%; border-collapse:collapse; font-size:9.5pt; margin-bottom:14px;">
+                    <tr>
+                        <td style="border:1px solid #64748b; padding:6px; width:50%;"><strong>Nom & Prénoms :</strong> ${r.nom} ${r.prenoms}</td>
+                        <td style="border:1px solid #64748b; padding:6px; width:50%;"><strong>Fonction :</strong> ${r.fonction} &nbsp;|&nbsp; <strong>Tél :</strong> ${r.telephone}</td>
+                    </tr>
+                    <tr>
+                        <td style="border:1px solid #64748b; padding:6px;"><strong>1ère prise de service (FP) :</strong> ${r.datePremiereService}</td>
+                        <td style="border:1px solid #64748b; padding:6px;"><strong>Matricule :</strong> ${r.matricule}</td>
+                    </tr>
+                    <tr>
+                        <td style="border:1px solid #64748b; padding:6px;"><strong>Date de prise de service au poste :</strong> ${r.datePrisePoste}</td>
+                        <td style="border:1px solid #64748b; padding:6px;"><strong>Date et lieu de naissance :</strong> ${r.naissance}</td>
+                    </tr>
+                    <tr>
+                        <td style="border:1px solid #64748b; padding:6px;"><strong>Corps et grade :</strong> ${r.corpsGrade} &nbsp;|&nbsp; <strong>Statut :</strong> ${r.statut}</td>
+                        <td style="border:1px solid #64748b; padding:6px;"><strong>Discipline :</strong> ${r.discipline} &nbsp;|&nbsp; <strong>Retraite :</strong> ${r.dateRetraite}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" style="border:1px solid #64748b; padding:6px;">
+                            <strong>Ancienneté FP :</strong> ${r.ancienneteFP || '-'} &nbsp;&nbsp;|&nbsp;&nbsp;
+                            <strong>Ancienneté Fonction :</strong> ${r.ancienneteFonction || '-'} &nbsp;&nbsp;|&nbsp;&nbsp;
+                            <strong>Ancienneté Poste :</strong> ${r.anciennetePoste || '-'}
+                        </td>
+                    </tr>
+                </table>
+
+                <h2 style="font-size:11pt; font-weight:bold; margin: 12px 0 6px; text-decoration:underline;">I - GESTION ADMINISTRATIVE : I-1 - Au niveau du Chef d’Établissement</h2>
+                <table style="width:100%; border-collapse:collapse; font-size:9pt; margin-bottom:14px;">
+                    <thead>
+                        <tr style="background:#f1f5f9;">
+                            <th style="border:1px solid #64748b; padding:6px; text-align:left; width:58%;">Éléments d'évaluation</th>
+                            <th style="border:1px solid #64748b; padding:6px; text-align:center; width:12%;">OUI / NON</th>
+                            <th style="border:1px solid #64748b; padding:6px; text-align:left; width:30%;">Observations et suggestions</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsI1}</tbody>
+                </table>
+
+                <div class="page-break"></div>
+                <h2 style="font-size:11pt; font-weight:bold; margin: 12px 0 6px; text-decoration:underline;">I-2 - Au niveau du Gestionnaire Comptable</h2>
+                <table style="width:100%; border-collapse:collapse; font-size:9pt; margin-bottom:14px;">
+                    <thead>
+                        <tr style="background:#f1f5f9;">
+                            <th style="border:1px solid #64748b; padding:6px; text-align:left; width:58%;">Éléments d'évaluation</th>
+                            <th style="border:1px solid #64748b; padding:6px; text-align:center; width:12%;">OUI / NON</th>
+                            <th style="border:1px solid #64748b; padding:6px; text-align:left; width:30%;">Observations et suggestions</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsI2}</tbody>
+                </table>
+
+                <div style="border:1px solid #64748b; padding:8px; font-size:9.5pt; margin-bottom:20px;">
+                    <strong>Observations générales & recommandations de la mission :</strong><br/>
+                    <p style="margin-top:4px; white-space:pre-line;">${rec.globalObservations || 'Néant.'}</p>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; margin-top:20px; font-size:10pt;">
+                    <div style="width:45%; text-align:center; border:1px solid #94a3b8; padding:10px;">
+                        <strong>Visa du Responsable Ciblé</strong>
+                        ${sigHTML}
+                        <div style="font-size:8.5pt; color:#475569;">${r.nom} ${r.prenoms}</div>
+                    </div>
+                    <div style="width:45%; text-align:center; border:1px solid #94a3b8; padding:10px;">
+                        <strong>Représentant DD / Supervision</strong>
+                        <div style="height:65px;"></div>
+                        <div style="font-weight:bold;">BRUN Sonia</div>
+                    </div>
+                </div>
+            `;
+
+            window.print();
+        }
+
+        // =========================================================================
+        // 9. UTILITAIRES UI (TOASTS & MODALE DE CONFIRMATION)
+        // =========================================================================
+        let toastTimeout;
+        function showToast(msg, isWarning = false) {
+            const box = document.getElementById("toast-box");
+            const content = document.getElementById("toast-content");
+            const text = document.getElementById("toast-message");
+
+            text.textContent = msg;
+            content.className = isWarning 
+                ? "bg-red-700 text-white text-xs sm:text-sm font-semibold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 border border-red-500"
+                : "bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 border border-slate-700";
+
+            box.classList.remove("translate-y-20", "opacity-0");
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                box.classList.add("translate-y-20", "opacity-0");
+            }, 3200);
+        }
+
+        function confirmResetAll() {
+            const modal = document.getElementById("custom-modal");
+            document.getElementById("modal-title").textContent = "Réinitialiser toutes les données ?";
+            document.getElementById("modal-desc").textContent = "Cette action effacera toutes les fiches enregistrées localement sur cet appareil pour les 10 établissements. Pensez à exporter un fichier Excel ou JSON au préalable.";
+            
+            const confirmBtn = document.getElementById("modal-confirm-btn");
+            confirmBtn.onclick = () => {
+                localStorage.removeItem(STORAGE_KEY);
+                appState.records = {};
+                MISSION_STRUCTURE.forEach(g => g.etablissements.forEach(e => {
+                    appState.records[e] = createEmptyRecord(g.commune, e);
+                }));
+                saveToLocalStorage();
+                populateEtablissementSelect();
+                loadActiveRecordIntoUI();
+                updateDashboard();
+                closeModal();
+                showToast("Toutes les données ont été réinitialisées.");
+            };
+
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeModal() {
+            const modal = document.getElementById("custom-modal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        // Démarrage au chargement complet de la page
+        window.onload = initApp;
+    </script>
+</body>
+</html>
